@@ -1,1 +1,44 @@
 name: Build iOS (unsigned IPA)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npx cap add ios
+      - run: npx capacitor-assets generate --ios
+      - name: Configure Info.plist (landscape, hide status bar)
+        run: |
+          P=ios/App/App/Info.plist
+          PB=/usr/libexec/PlistBuddy
+          for K in UISupportedInterfaceOrientations UISupportedInterfaceOrientations~ipad; do
+            $PB -c "Delete :$K" $P 2>/dev/null || true
+            $PB -c "Add :$K array" $P
+            $PB -c "Add :$K:0 string UIInterfaceOrientationLandscapeLeft" $P
+            $PB -c "Add :$K:1 string UIInterfaceOrientationLandscapeRight" $P
+          done
+          $PB -c "Set :UIStatusBarHidden true" $P 2>/dev/null || $PB -c "Add :UIStatusBarHidden bool true" $P
+          $PB -c "Set :UIViewControllerBasedStatusBarAppearance false" $P 2>/dev/null || $PB -c "Add :UIViewControllerBasedStatusBarAppearance bool false" $P
+      - run: npx cap sync ios
+      - name: Build (no code signing)
+        run: |
+          cd ios/App
+          if [ -d App.xcworkspace ]; then ARGS="-workspace App.xcworkspace"; else ARGS="-project App.xcodeproj"; fi
+          xcodebuild $ARGS -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package IPA
+        run: |
+          cd ios/App/build/Build/Products/Release-iphoneos
+          mkdir Payload
+          cp -R App.app Payload/
+          zip -r "$GITHUB_WORKSPACE/ProjectZero.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProjectZero-ipa
+          path: ProjectZero.ipa
