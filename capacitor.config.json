@@ -1,0 +1,11 @@
+{
+  "appId": "com.projectzero.game",
+  "appName": "PROJECT ZERO",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0a1114",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false
+  }
+}
